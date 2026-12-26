@@ -1,0 +1,10 @@
+{
+  "name": "tarot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tarot à 3, 4 ou 5 joueurs contre des robots, dans le navigateur",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/"
+  }
+}

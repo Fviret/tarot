@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarot</title>
+<style>
+:root {
+  --felt: #17493f; --felt-deep: #0f352e; --rail: #0a2520;
+  --paper: #fbf6e9; --ink: #1d2540; --red: #b3202c;
+  --gold: #e3b655; --text: #f2ecdc; --muted: #a9c4ba;
+  --ch: clamp(120px, 25vh, 230px); --cw: calc(var(--ch) * .56);
+  --serif: Georgia, 'Times New Roman', serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 50% 42%, var(--felt) 0%, var(--felt-deep) 75%);
+  font: 15px/1.45 'Segoe UI', system-ui, sans-serif;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+#bar { display: flex; align-items: center; gap: 20px; padding: 8px 16px; background: var(--rail); min-height: 48px; }
+.logo { font: 700 21px var(--serif); color: var(--gold); }
+#contract { flex: 1; min-width: 0; }
+#bar nav { display: flex; gap: 4px; }
+#bar nav button { background: none; border: 0; padding: 6px 11px; border-radius: 6px; color: var(--muted); white-space: nowrap; }
+#bar nav button:hover:not(:disabled) { background: var(--felt); color: var(--text); }
+#bar nav button:disabled { opacity: .4; cursor: default; }
+
+#table { position: relative; flex: 1; min-height: 0; }
+.seat {
+  position: absolute; width: 164px; padding: 8px 12px; border-radius: 10px; background: var(--rail);
+  border: 2px solid transparent; transform: translate(-50%, 0); text-align: left;
+}
+.seat.turn { border-color: var(--gold); }
+.seat .name { font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+.seat .info { font-size: 13px; color: var(--muted); }
+.badge { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 5px; background: var(--gold); color: #2a1f05; }
+.badge.ally { background: #8fc7e8; color: #08263a; }
+.say {
+  position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); z-index: 5; white-space: nowrap;
+  background: var(--paper); color: var(--ink); font-weight: 600; padding: 3px 12px; border-radius: 8px;
+}
+
+#trick { position: absolute; left: 50%; top: 56%; --ch: clamp(96px, 19vh, 180px); }
+#trick .slot { position: absolute; transform: translate(-50%, -50%) translate(var(--x), var(--y)); }
+#trick .slot.fresh { animation: arrive .28s ease-out; }
+#trick .slot.win .card { box-shadow: 0 0 0 4px var(--gold), 0 4px 12px #0008; }
+@keyframes arrive { from { transform: translate(-50%, -50%) translate(calc(var(--x) * 3), calc(var(--y) * 2.4)); opacity: .3; } }
+
+#showcase:empty { display: none; }
+#showcase {
+  position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); z-index: 4; text-align: center;
+  background: var(--rail); border-radius: 14px; padding: 12px 18px 16px; max-width: 94vw; --ch: clamp(90px, 17vh, 150px);
+}
+#showcase h2 { font: 700 18px var(--serif); margin: 0 0 10px; }
+#showcase .row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+
+.card {
+  display: block; width: var(--cw); height: var(--ch); --cw: calc(var(--ch) * .56); padding: 0; border: 0; border-radius: calc(var(--ch) * .045);
+  background: var(--paper); box-shadow: 0 0 0 1px #0005, 0 2px 6px #0006; color: var(--ink); overflow: hidden;
+}
+.card svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+#me { padding: 0 16px 14px; }
+#prompt { min-height: 52px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 6px 0 10px; font-size: 16px; }
+.go { border: 0; border-radius: 8px; padding: 8px 18px; font-weight: 600; background: var(--gold); color: #2a1f05; }
+.go:hover:not(:disabled) { background: #f0c96f; }
+.go.quiet { background: #2a6557; color: var(--text); }
+.go.quiet:hover:not(:disabled) { background: #347a69; }
+.go:disabled { opacity: .4; cursor: default; }
+#prompt label { display: flex; gap: 6px; align-items: center; }
+#hand { position: relative; height: calc(var(--ch) + 18px); }
+#hand .card { position: absolute; bottom: 0; cursor: default; transition: transform .12s, filter .12s; }
+#hand .card.ok { cursor: pointer; }
+#hand .card.ok:hover, #hand .card.ok:focus-visible { transform: translateY(-14px); }
+#hand .card.off { filter: brightness(.62); }
+#hand .card.dog { box-shadow: 0 0 0 3px var(--gold), 0 2px 6px #0006; }
+#hand .card.picked { transform: translateY(-18px); filter: brightness(.8) sepia(.5); }
+
+dialog { border: 0; border-radius: 14px; padding: 24px 28px; background: var(--paper); color: var(--ink); width: min(680px, 94vw); max-height: 90vh; overflow: auto; }
+dialog::backdrop { background: #04140fb3; }
+dialog h1 { font: 700 27px/1.2 var(--serif); margin: 0 0 8px; text-wrap: balance; }
+dialog h2 { font: 700 18px var(--serif); margin: 18px 0 4px; }
+dialog p { margin: 6px 0; }
+dialog fieldset { border: 0; padding: 0; margin: 16px 0; }
+dialog legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.choices label { cursor: pointer; }
+.choices input { position: absolute; opacity: 0; }
+.choices span { display: block; padding: 8px 16px; border-radius: 8px; border: 2px solid #cfc6ae; }
+.choices input:checked + span { border-color: var(--felt); background: var(--felt); color: var(--text); }
+.choices input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+dialog table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+dialog td, dialog th { padding: 5px 8px; text-align: right; border-bottom: 1px solid #ddd4bd; }
+dialog td:first-child, dialog th:first-child { text-align: left; padding-left: 0; }
+dialog .total td { font-weight: 700; border-bottom: 0; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+dialog .go.quiet { background: #e6dec8; color: var(--ink); }
+dialog .go.quiet:hover { background: #d9cfb4; }
+dialog .row { display: flex; gap: 8px; justify-content: center; margin: 14px 0; --ch: 170px; }
+dialog .row figure { margin: 0; text-align: center; }
+
+@media (max-width: 760px) {
+  #bar { flex-wrap: wrap; gap: 2px 12px; }
+  #contract { order: 3; flex-basis: 100%; }
+  #bar nav { margin-left: auto; }
+  #bar nav button { padding: 6px; font-size: 13px; }
+  .seat { width: 116px; padding: 5px 8px; font-size: 13px; }
+  .columns { grid-template-columns: 1fr; }
+  :root { --ch: clamp(110px, 20vh, 160px); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header id="bar">
+  <strong class="logo">Tarot</strong>
+  <span id="contract" aria-live="polite"></span>
+  <nav>
+    <button id="btn-last" type="button">Dernier pli</button>
+    <button id="btn-scores" type="button">Scores</button>
+    <button id="btn-rules" type="button">Règles</button>
+    <button id="btn-new" type="button">Nouvelle partie</button>
+  </nav>
+</header>
+<main id="table">
+  <div id="seats"></div>
+  <div id="trick"></div>
+  <div id="showcase"></div>
+</main>
+<section id="me">
+  <div id="prompt" aria-live="polite"></div>
+  <div id="hand"></div>
+</section>
+<dialog id="dialog"></dialog>
+<script>
+// Règles du tarot à 3, 4 et 5 joueurs. Aucun affichage ici : tout est testé par tests/tarot.test.js.
+//
+// Une carte est un nombre : 0 = Excuse, 1 à 21 = atouts, puis 4 couleurs de 14 cartes
+// (1 à 10, Valet 11, Cavalier 12, Dame 13, Roi 14).
+// Les joueurs sont numérotés dans le sens du jeu : le joueur suivant est le voisin de droite.
+// Les points sont comptés en demi-points (182 au total) pour rester en nombres entiers.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.TarotRules = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const EXCUSE = 0, PETIT = 1, MONDE = 21;
+  const TRUMP = 4; // « couleur » des atouts
+  const SUITS = ['pique', 'cœur', 'trèfle', 'carreau'];
+  const CONTRACTS = ['Passe', 'Petite', 'Garde', 'Garde sans', 'Garde contre'];
+  const MULT = [0, 1, 2, 4, 6];
+  const TARGETS = [56, 51, 41, 36]; // points à faire selon le nombre de bouts
+  const SETUP = {
+    3: { cards: 24, dog: 6, packet: 4, handful: [13, 15, 18] },
+    4: { cards: 18, dog: 6, packet: 3, handful: [10, 13, 15] },
+    5: { cards: 15, dog: 3, packet: 3, handful: [8, 10, 13] },
+  };
+  const HANDFUL_NAMES = ['', 'Simple poignée', 'Double poignée', 'Triple poignée'];
+  const HANDFUL_BONUS = [0, 20, 30, 40];
+
+  const suitOf = (c) => (c === EXCUSE ? -1 : c <= 21 ? TRUMP : Math.floor((c - 22) / 14));
+  const rankOf = (c) => (c <= 21 ? c : ((c - 22) % 14) + 1);
+  const card = (suit, rank) => (suit === TRUMP ? rank : 22 + suit * 14 + rank - 1);
+  const isTrump = (c) => c >= 1 && c <= 21;
+  const isOudler = (c) => c === EXCUSE || c === PETIT || c === MONDE;
+  const isKing = (c) => c > 21 && rankOf(c) === 14;
+  const half = (c) => {
+    if (isOudler(c)) return 9;
+    if (c <= 21) return 1;
+    return [9, 7, 5, 3][14 - rankOf(c)] || 1;
+  };
+  const sumHalf = (cards) => cards.reduce((t, c) => t + half(c), 0);
+  const minus = (a, b) => a.filter((c) => !b.includes(c));
+
+  // ---------- Donne ----------
+  function deal(n, dealer, rng) {
+    const deck = Array.from({ length: 78 }, (_, i) => i);
+    for (let i = 77; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    const { dog, packet } = SETUP[n];
+    const packets = (78 - dog) / packet;
+    // Le chien se constitue carte par carte, jamais avec la première ni la dernière du paquet
+    const gaps = new Set();
+    while (gaps.size < dog) gaps.add(Math.floor(rng() * (packets - 1)));
+    const hands = Array.from({ length: n }, () => []);
+    const chien = [];
+    let at = 0;
+    for (let i = 0; i < packets; i++) {
+      hands[(dealer + 1 + i) % n].push(...deck.slice(at, at + packet));
+      at += packet;
+      if (gaps.has(i)) chien.push(deck[at++]);
+    }
+    return fromHands(n, dealer, hands, chien);
+  }
+
+  const hasLonePetit = (hand) => hand.includes(PETIT) && !hand.includes(EXCUSE) && hand.filter(isTrump).length === 1;
+
+  function fromHands(n, dealer, hands, chien) {
+    const lone = hands.findIndex(hasLonePetit);
+    return {
+      n, dealer, hands, chien,
+      phase: lone >= 0 ? 'petitsec' : 'bid', lonePetit: lone,
+      turn: (dealer + 1) % n,
+      bids: Array(n).fill(null),
+      taker: null, contract: 0,
+      called: null, partner: null,
+      aside: [], shownDiscard: [],
+      slam: false, handfuls: [], handfulAsked: Array(n).fill(false),
+      trick: { leader: null, cards: [] }, tricks: [],
+    };
+  }
+
+  // ---------- Enchères : un seul tour de parole ----------
+  function bid(s, level) {
+    if (s.phase !== 'bid') throw new Error('Ce ne sont pas les enchères');
+    if (level !== 0 && (level <= s.contract || level > 4)) throw new Error('Il faut surenchérir ou passer');
+    s.bids[s.turn] = level;
+    if (level) { s.contract = level; s.taker = s.turn; }
+    s.turn = (s.turn + 1) % s.n;
+    if (s.contract === 4 || s.bids[s.turn] !== null) endAuction(s);
+  }
+
+  function endAuction(s) {
+    if (s.taker === null) { s.phase = 'passed'; return; }
+    s.turn = s.taker;
+    if (s.n === 5) s.phase = 'call'; else openDog(s);
+  }
+
+  // ---------- Roi appelé (à 5) ----------
+  // Un Roi ; une Dame seulement si le preneur a les 4 Rois, un Cavalier s'il a aussi les 4 Dames...
+  function callable(s) {
+    const hand = s.hands[s.taker];
+    let rank = 14;
+    while (rank > 11 && [0, 1, 2, 3].every((x) => hand.includes(card(x, rank)))) rank--;
+    return [0, 1, 2, 3].map((x) => card(x, rank));
+  }
+
+  function call(s, c) {
+    if (s.phase !== 'call' || !callable(s).includes(c)) throw new Error('Carte impossible à appeler');
+    s.called = c;
+    const holder = s.hands.findIndex((h) => h.includes(c));
+    // Roi au chien ou dans sa propre main : le preneur joue seul contre quatre
+    s.partner = holder >= 0 && holder !== s.taker ? holder : null;
+    openDog(s);
+  }
+
+  // ---------- Chien et écart ----------
+  function openDog(s) {
+    if (s.contract <= 2) {
+      s.hands[s.taker] = s.hands[s.taker].concat(s.chien);
+      s.phase = 'discard';
+    } else {
+      s.aside = s.chien.slice(); // jamais regardé avant la fin de la donne
+      s.phase = 'slam';
+    }
+  }
+
+  // Ni Roi ni bout ; un atout seulement si on ne peut pas faire autrement
+  function discardRules(hand, count) {
+    const plain = hand.filter((c) => c > 21 && !isKing(c));
+    const trumps = hand.filter((c) => isTrump(c) && !isOudler(c));
+    const need = Math.max(0, count - plain.length);
+    return { plain, trumps: need ? trumps : [], need };
+  }
+
+  function canDiscard(hand, cards, count) {
+    if (cards.length !== count || new Set(cards).size !== count) return false;
+    const r = discardRules(hand, count);
+    return cards.every((c) => r.plain.includes(c) || r.trumps.includes(c)) && cards.filter(isTrump).length === r.need;
+  }
+
+  function discard(s, cards) {
+    if (s.phase !== 'discard' || !canDiscard(s.hands[s.taker], cards, s.chien.length)) throw new Error('Écart interdit');
+    s.aside = cards.slice();
+    s.shownDiscard = cards.filter(isTrump); // un atout écarté se montre
+    s.hands[s.taker] = minus(s.hands[s.taker], cards);
+    s.phase = 'slam';
+  }
+
+  // ---------- Chelem annoncé : l'annonceur entame ----------
+  function startPlay(s, slam) {
+    if (s.phase !== 'slam') throw new Error('Trop tôt pour jouer');
+    s.slam = !!slam;
+    s.turn = slam ? s.taker : (s.dealer + 1) % s.n;
+    s.trick = { leader: s.turn, cards: [] };
+    s.phase = 'play';
+  }
+
+  // ---------- Poignées ----------
+  function handfulFor(hand, n) {
+    const trumps = hand.filter(isTrump).sort((a, b) => b - a);
+    const total = trumps.length + (hand.includes(EXCUSE) ? 1 : 0);
+    const level = SETUP[n].handful.filter((x) => total >= x).length;
+    if (!level) return null;
+    const size = SETUP[n].handful[level - 1];
+    // L'Excuse n'est montrée que s'il n'y a plus d'autre atout à montrer
+    const cards = trumps.length >= size
+      ? trumps.filter((c) => c !== PETIT || trumps.length === size).slice(-size)
+      : trumps.concat(EXCUSE);
+    return { level, cards };
+  }
+
+  // Une poignée se présente juste avant de jouer sa première carte
+  function pendingHandful(s) {
+    if (s.phase !== 'play' || s.tricks.length || s.handfulAsked[s.turn]) return null;
+    return handfulFor(s.hands[s.turn], s.n);
+  }
+
+  function answerHandful(s, show) {
+    const h = pendingHandful(s);
+    if (h && show) s.handfuls.push({ p: s.turn, level: h.level, cards: h.cards });
+    s.handfulAsked[s.turn] = true;
+  }
+
+  // ---------- Jeu de la carte ----------
+  function leadSuit(cards) {
+    for (const x of cards) if (x.c !== EXCUSE) return suitOf(x.c);
+    return null; // rien, ou seulement l'Excuse : la carte suivante fixe la couleur
+  }
+
+  function topTrump(cards) {
+    let top = 0;
+    for (const x of cards) if (isTrump(x.c) && x.c > top) top = x.c;
+    return top;
+  }
+
+  function legal(s) {
+    const hand = s.hands[s.turn];
+    const lead = leadSuit(s.trick.cards);
+    if (lead === null) {
+      // À 5, la couleur du Roi appelé est interdite à l'entame, sauf le Roi lui-même
+      if (s.called !== null && !s.tricks.length && !s.trick.cards.length) {
+        const ok = hand.filter((c) => suitOf(c) !== suitOf(s.called) || c === s.called);
+        if (ok.length) return ok;
+      }
+      return hand.slice();
+    }
+    const excuse = hand.includes(EXCUSE) ? [EXCUSE] : [];
+    if (lead !== TRUMP) {
+      const same = hand.filter((c) => suitOf(c) === lead);
+      if (same.length) return same.concat(excuse);
+    }
+    const trumps = hand.filter(isTrump);
+    if (!trumps.length) return hand.slice();
+    const top = topTrump(s.trick.cards);
+    const over = trumps.filter((c) => c > top);
+    return (over.length ? over : trumps).concat(excuse);
+  }
+
+  // Carte maîtresse d'un pli ({p, c}) ; null s'il n'y a que l'Excuse
+  function winning(cards) {
+    const lead = leadSuit(cards);
+    let best = null;
+    for (const x of cards) {
+      if (x.c === EXCUSE) continue;
+      if (!best) { best = x; continue; }
+      const a = suitOf(x.c), b = suitOf(best.c);
+      if (a === b ? x.c > best.c : a === TRUMP && b === lead) best = x;
+    }
+    return best;
+  }
+
+  const inAttack = (s, p) => p === s.taker || p === s.partner;
+
+  function play(s, c) {
+    if (s.phase !== 'play') throw new Error('La donne ne se joue pas');
+    if (!legal(s).includes(c)) throw new Error('Carte interdite');
+    const p = s.turn;
+    s.hands[p] = s.hands[p].filter((x) => x !== c);
+    s.trick.cards.push({ p, c });
+    if (s.trick.cards.length < s.n) { s.turn = (p + 1) % s.n; return null; }
+    let winner = winning(s.trick.cards).p;
+    const last = s.tricks.length === SETUP[s.n].cards - 1;
+    if (last) {
+      // Chelem : l'Excuse gardée pour la fin remporte le dernier pli
+      const ex = s.trick.cards.find((x) => x.c === EXCUSE);
+      if (ex && s.tricks.every((t) => inAttack(s, t.winner) === inAttack(s, ex.p))) winner = ex.p;
+    }
+    const done = { leader: s.trick.leader, cards: s.trick.cards, winner };
+    s.tricks.push(done);
+    s.trick = { leader: winner, cards: [] };
+    s.turn = winner;
+    if (last) s.phase = 'end';
+    return done;
+  }
+
+  // ---------- Décompte ----------
+  function score(s) {
+    const piles = { atk: [], def: [] };
+    const side = (p) => (inAttack(s, p) ? 'atk' : 'def');
+    const other = (x) => (x === 'atk' ? 'def' : 'atk');
+    piles[s.contract === 4 ? 'def' : 'atk'].push(...s.aside);
+    const count = s.tricks.length;
+    const slamSide = ['atk', 'def'].find((x) => s.tricks.every((t) => side(t.winner) === x)) || null;
+    let owes = null; // camp qui doit une carte basse en échange de son Excuse
+    s.tricks.forEach((t, i) => {
+      const w = side(t.winner);
+      for (const { p, c } of t.cards) {
+        if (c !== EXCUSE) { piles[w].push(c); continue; }
+        const mine = side(p);
+        if (i === count - 1) piles[slamSide === mine ? mine : other(mine)].push(c); // au dernier pli, elle change de camp
+        else { piles[mine].push(c); if (w !== mine) owes = mine; }
+      }
+    });
+    if (owes) {
+      const k = piles[owes].findIndex((c) => half(c) === 1);
+      const give = k >= 0 ? k : piles[owes].indexOf(EXCUSE); // rien à donner : l'Excuse est perdue
+      piles[other(owes)].push(piles[owes].splice(give, 1)[0]);
+    }
+
+    const oudlers = piles.atk.filter(isOudler);
+    const points = sumHalf(piles.atk) / 2;
+    const target = TARGETS[oudlers.length];
+    const won = points >= target;
+    const diff = Math.ceil(Math.abs(points - target)); // à 3 et 5, le demi-point profite au camp gagnant
+    const mult = MULT[s.contract];
+    const sign = won ? 1 : -1;
+    const base = sign * (25 + diff) * mult;
+
+    // Petit au bout : au dernier pli, ou à l'avant-dernier si un chelem se termine par l'Excuse
+    let petit = null;
+    const lastT = s.tricks[count - 1], prevT = s.tricks[count - 2];
+    const hasPetit = (t) => t && t.cards.some((x) => x.c === PETIT);
+    if (hasPetit(lastT)) petit = side(lastT.winner);
+    else if (slamSide && hasPetit(prevT) && lastT.cards.some((x) => x.c === EXCUSE && side(x.p) === slamSide)) petit = slamSide;
+    const petitBonus = petit ? (petit === 'atk' ? 10 : -10) * mult : 0;
+
+    // La prime de poignée va au camp gagnant, quel que soit celui qui l'a montrée
+    const handfulBonus = sign * s.handfuls.reduce((t, h) => t + HANDFUL_BONUS[h.level], 0);
+
+    let slamBonus = 0;
+    if (slamSide === 'atk') slamBonus = s.slam ? 400 : 200;
+    else {
+      if (s.slam) slamBonus -= 200;
+      if (slamSide === 'def') slamBonus -= 200;
+    }
+
+    const unit = base + petitBonus + handfulBonus + slamBonus;
+    const delta = Array(s.n).fill(-unit);
+    if (s.partner !== null) { delta[s.taker] = 2 * unit; delta[s.partner] = unit; } else delta[s.taker] = (s.n - 1) * unit;
+    return { won, points, target, diff, oudlers, mult, base, petit, petitBonus, handfulBonus, slamSide, slamBonus, unit, delta };
+  }
+
+  return {
+    EXCUSE, PETIT, MONDE, TRUMP, SUITS, CONTRACTS, MULT, TARGETS, SETUP, HANDFUL_NAMES, HANDFUL_BONUS,
+    suitOf, rankOf, card, isTrump, isOudler, isKing, half, sumHalf,
+    deal, fromHands, bid, callable, call, discardRules, canDiscard, discard, startPlay,
+    handfulFor, pendingHandful, answerHandful, leadSuit, topTrump, legal, winning, inAttack, play, score,
+  };
+});
+</script>
+<script>
+// Les robots. Ils ne trichent pas : chaque décision n'utilise que la main du robot et ce qui est
+// public (enchères, chien retourné, cartes jouées, poignées montrées).
+// Pour jouer une carte, un robot imagine plusieurs répartitions possibles des cartes cachées,
+// termine la donne dans chacune d'elles, et garde la carte qui rapporte le plus en moyenne.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'));
+  else root.TarotAI = factory(root.TarotRules);
+})(typeof self !== 'undefined' ? self : this, function (R) {
+  const { EXCUSE, PETIT, MONDE, TRUMP, suitOf, rankOf, isTrump, isKing, half } = R;
+  const SAMPLES = { facile: 0, normal: 10, expert: 100 };
+
+  // Force de main nécessaire pour prendre, réglée par simulation : [Petite, Garde, Garde sans, Garde contre]
+  const THRESHOLDS = { 3: [45, 52, 70, 82], 4: [39, 44, 58, 68], 5: [29, 35, 50, 62] };
+
+  const bySuit = (hand) => {
+    const out = [[], [], [], [], []];
+    for (const c of hand) if (c !== EXCUSE) out[suitOf(c)].push(c);
+    return out;
+  };
+
+  // ---------- Évaluation d'une main ----------
+  function strength(hand, n) {
+    const suits = bySuit(hand);
+    const trumps = suits[TRUMP];
+    const usual = R.SETUP[n].cards * 21 / 78;
+    let v = trumps.length * 2;
+    if (hand.includes(MONDE)) v += 10;
+    if (hand.includes(EXCUSE)) v += 8;
+    if (hand.includes(PETIT)) v += Math.max(0, Math.min(9, 4 + (trumps.length - usual) * 2));
+    for (const t of trumps) if (t >= 16) v += 2;
+    for (let x = 0; x < 4; x++) {
+      const has = (r) => suits[x].includes(R.card(x, r));
+      if (has(14)) v += has(13) ? 10 : 6; else if (has(13)) v += 3;
+      if (has(12)) v += 2;
+      if (has(11)) v += 1;
+      if (!suits[x].length) v += 5; else if (suits[x].length === 1) v += 3;
+      if (suits[x].length > R.SETUP[n].cards / 3) v += (suits[x].length - R.SETUP[n].cards / 3) * 2;
+    }
+    return v;
+  }
+
+  function chooseBid(s) {
+    const v = strength(s.hands[s.turn], s.n);
+    let level = 0;
+    THRESHOLDS[s.n].forEach((t, i) => { if (v >= t) level = i + 1; });
+    return level > s.contract ? level : 0;
+  }
+
+  function chooseCall(s) {
+    const hand = s.hands[s.turn];
+    const suits = bySuit(hand);
+    const worth = (c) => {
+      const mine = suits[suitOf(c)];
+      return (hand.includes(c) ? -100 : 0) + Math.min(mine.length, 5)
+        + (mine.some((x) => rankOf(x) === 13) ? 3 : 0) - (mine.length ? 0 : 3);
+    };
+    return R.callable(s).slice().sort((a, b) => worth(b) - worth(a))[0];
+  }
+
+  // ---------- Écart : mettre des points à l'abri et se créer des coupes ----------
+  function chooseDiscard(s) {
+    const hand = s.hands[s.turn], count = s.chien.length;
+    const { plain, trumps, need } = R.discardRules(hand, count);
+    if (need) return plain.concat(trumps.slice().sort((a, b) => a - b).slice(0, need));
+    const value = (out) => {
+      let v = 0;
+      for (const c of out) v += half(c) * 0.9;
+      const suits = bySuit(hand.filter((c) => !out.includes(c)));
+      for (let x = 0; x < 4; x++) {
+        const k = suits[x], king = k.some(isKing);
+        if (!k.length) v += 7; else if (k.length === 1 && !king) v += 3;
+        if (!king) for (const c of k) if (half(c) > 1) v -= half(c) * (k.length < 4 ? 0.7 : 0.35);
+        if (king && k.some((c) => rankOf(c) === 13)) v += 3;
+      }
+      return v;
+    };
+    let best = plain.slice().sort((a, b) => half(b) - half(a)).slice(0, count);
+    let bestV = value(best);
+    // Toutes les façons de vider des couleurs servent de point de départ
+    for (let mask = 1; mask < 16; mask++) {
+      const first = plain.filter((c) => mask >> suitOf(c) & 1), rest = plain.filter((c) => !(mask >> suitOf(c) & 1));
+      const out = first.concat(rest.sort((a, b) => half(b) - half(a))).slice(0, count);
+      const v = value(out);
+      if (v > bestV) { best = out; bestV = v; }
+    }
+    for (let improved = true; improved;) {
+      improved = false;
+      for (let i = 0; i < count; i++) for (const c of plain) {
+        if (best.includes(c)) continue;
+        const out = best.slice(); out[i] = c;
+        const v = value(out);
+        if (v > bestV + 1e-9) { best = out; bestV = v; improved = true; }
+      }
+    }
+    return best;
+  }
+
+  // ---------- Ce que le jeu a révélé ----------
+  function knowledge(s) {
+    const voids = Array.from({ length: s.n }, () => [false, false, false, false]);
+    const maxTrump = Array(s.n).fill(21);
+    for (const t of s.tricks.concat([s.trick])) {
+      let lead = null, top = 0;
+      for (const { p, c } of t.cards) {
+        if (c === EXCUSE) continue;
+        const x = suitOf(c);
+        if (lead === null) lead = x;
+        else {
+          if (x !== lead && lead !== TRUMP) voids[p][lead] = true;
+          if (x === TRUMP) { if (c < top) maxTrump[p] = Math.min(maxTrump[p], top - 1); } else if (x !== lead) maxTrump[p] = 0;
+        }
+        if (x === TRUMP && c > top) top = c;
+      }
+    }
+    return { voids, maxTrump };
+  }
+
+  // Une répartition possible des cartes cachées, du point de vue du joueur `me`
+  function imagine(s, me, rng) {
+    const n = s.n, ASIDE = n;
+    const seen = new Set(s.hands[me]);
+    for (const t of s.tricks.concat([s.trick])) for (const x of t.cards) seen.add(x.c);
+    for (const c of s.shownDiscard) seen.add(c);
+    const opened = s.contract <= 2;
+    const knowsAside = opened && me === s.taker;
+    if (knowsAside) for (const c of s.aside) seen.add(c);
+
+    const room = s.hands.map((h, p) => (p === me ? 0 : h.length));
+    room.push(knowsAside ? 0 : s.aside.length - s.shownDiscard.length);
+    const got = Array.from({ length: n + 1 }, () => []);
+    const put = (c, p) => { got[p].push(c); room[p]--; seen.add(c); };
+
+    for (const h of s.handfuls) if (h.p !== me) for (const c of h.cards) if (!seen.has(c)) put(c, h.p);
+    if (opened && me !== s.taker) {
+      // Rois, bouts et atouts du chien retourné sont forcément restés chez le preneur
+      for (const c of s.chien) if (!seen.has(c) && (c <= 21 || isKing(c))) put(c, s.taker);
+    }
+
+    const { voids, maxTrump } = knowledge(s);
+    const allowed = (c, p) => {
+      if (p === ASIDE) return !opened || (c > 21 && !isKing(c));
+      if (p === me) return false;
+      if (c === EXCUSE) return true;
+      return isTrump(c) ? c <= maxTrump[p] : !voids[p][suitOf(c)];
+    };
+    const weight = (c, p) => {
+      if (p === s.taker) return c === s.called ? 0.05 : c <= 21 ? 1.7 : 1;
+      return 1;
+    };
+    const hidden = [];
+    for (let c = 0; c < 78; c++) {
+      if (seen.has(c)) continue;
+      const who = [];
+      for (let p = 0; p <= n; p++) if (room[p] > 0 && allowed(c, p)) who.push(p);
+      hidden.push({ c, who });
+    }
+
+    let result = null;
+    for (let attempt = 0; attempt < 25 && !result; attempt++) {
+      const strict = attempt < 24; // dernier recours : ignorer les déductions plutôt que bloquer
+      const left = room.slice(), add = got.map((g) => g.slice());
+      const order = hidden.map((h) => ({ h, k: h.who.length + rng() })).sort((a, b) => a.k - b.k);
+      let ok = true;
+      for (const { h } of order) {
+        let total = 0;
+        const from = strict ? h.who : left.map((_, p) => p);
+        for (const p of from) if (left[p] > 0) total += left[p] * weight(h.c, p);
+        if (!total) { ok = false; break; }
+        let r = rng() * total, pick = -1;
+        for (const p of from) if (left[p] > 0) { pick = p; r -= left[p] * weight(h.c, p); if (r < 0) break; }
+        add[pick].push(h.c); left[pick]--;
+      }
+      if (ok) result = add;
+    }
+
+    const hands = result.slice(0, n);
+    hands[me] = s.hands[me].slice();
+    const aside = knowsAside ? s.aside.slice() : result[ASIDE].concat(s.shownDiscard);
+    let partner = null;
+    if (s.called !== null) {
+      let holder = hands.findIndex((h) => h.includes(s.called));
+      for (const t of s.tricks.concat([s.trick])) for (const x of t.cards) if (x.c === s.called) holder = x.p;
+      if (holder >= 0 && holder !== s.taker) partner = holder;
+    }
+    return { ...s, hands, aside, partner };
+  }
+
+  const copy = (s) => ({
+    ...s, hands: s.hands.slice(), tricks: s.tricks.slice(),
+    trick: { leader: s.trick.leader, cards: s.trick.cards.slice() },
+  });
+
+  // ---------- Jeu « de bon sens », rapide : sert à finir les donnes imaginées ----------
+  const keep = (c) => (c === PETIT ? 60 : c === MONDE ? 40 : isTrump(c) ? 4 + c * 0.3 : half(c) * 3 + rankOf(c) * 0.1);
+  const lowest = (cards) => cards.reduce((a, b) => (keep(b) < keep(a) ? b : a));
+
+  function instinct(s) {
+    const options = R.legal(s);
+    if (options.length === 1) return options[0];
+    const p = s.turn, hand = s.hands[p], mine = R.inAttack(s, p);
+    const hasExcuse = options.includes(EXCUSE);
+    if (hasExcuse && hand.length === 2 && !s.tricks.every((t) => R.inAttack(s, t.winner) === mine)) return EXCUSE;
+    const cards = options.filter((c) => c !== EXCUSE);
+    const best = R.winning(s.trick.cards);
+    if (!best) return leadCard(cards, hand, mine);
+
+    const lead = R.leadSuit(s.trick.cards), last = s.trick.cards.length === s.n - 1;
+    const ally = R.inAttack(s, best.p) === mine;
+    const beats = (c) => (suitOf(c) === suitOf(best.c) ? c > best.c : isTrump(c));
+    if (ally && (last || best.c >= 19 && best.c <= 21)) {
+      const gift = (c) => (c === PETIT ? 20 : c === MONDE ? -20 : isKing(c) ? 5 : isTrump(c) ? -c * 0.1 : half(c));
+      return cards.reduce((a, b) => (gift(b) > gift(a) ? b : a));
+    }
+    const winners = cards.filter(beats);
+    const low = lowest(cards);
+    if (winners.length) {
+      if (suitOf(winners[0]) !== TRUMP) {
+        if (last) return winners.reduce((a, b) => (b > a ? b : a));
+        const king = winners.find(isKing);
+        if (king && lead === suitOf(king)) return king;
+      } else if (last) return winners.includes(PETIT) ? PETIT : Math.min(...winners);
+    }
+    if (hasExcuse && (low === PETIT || half(low) >= 5)) return EXCUSE;
+    return low;
+  }
+
+  function leadCard(cards, hand, attack) {
+    const suits = bySuit(cards);
+    const trumps = suits[TRUMP];
+    if (attack && trumps.length > hand.length * 0.6 && Math.max(...trumps) >= 15) return Math.max(...trumps);
+    let best = null, bestV = -Infinity;
+    for (let x = 0; x < 4; x++) {
+      if (!suits[x].length) continue;
+      const king = suits[x].find(isKing);
+      const v = suits[x].length + (king && suits[x].length <= 4 ? 3 : 0);
+      if (v > bestV) { bestV = v; best = king && suits[x].length <= 4 ? king : lowest(suits[x]); }
+    }
+    return best !== null ? best : lowest(cards);
+  }
+
+  function finish(s) {
+    while (s.phase === 'play') R.play(s, instinct(s));
+    return s;
+  }
+
+  // Deux cartes voisines de même valeur se jouent de la même façon : n'en étudier qu'une
+  function distinct(options) {
+    const sorted = options.slice().sort((a, b) => a - b);
+    return sorted.filter((c, i) => !(i && sorted[i - 1] === c - 1 && c > 1 && suitOf(c) === suitOf(c - 1) && half(c) === half(c - 1)));
+  }
+
+  function choosePlay(s, level, rng) {
+    const me = s.turn;
+    const options = distinct(R.legal(s));
+    if (options.length === 1) return options[0];
+    const samples = SAMPLES[level];
+    if (!samples) return instinct(imagine(s, me, rng));
+    const total = options.map(() => 0);
+    for (let k = 0; k < samples; k++) {
+      const world = imagine(s, me, rng);
+      options.forEach((c, i) => {
+        const w = copy(world);
+        R.play(w, c);
+        total[i] += R.score(finish(w)).delta[me];
+      });
+    }
+    let best = 0;
+    options.forEach((c, i) => { if (total[i] > total[best] || total[i] === total[best] && keep(c) < keep(options[best])) best = i; });
+    return options[best];
+  }
+
+  // Chelem annoncé seulement s'il passe dans presque toutes les répartitions imaginées
+  function chooseSlam(s, rng) {
+    const hand = s.hands[s.taker];
+    if (strength(hand, s.n) < THRESHOLDS[s.n][3]) return false;
+    let ok = 0;
+    for (let k = 0; k < 40; k++) {
+      const w = copy(imagine(s, s.taker, rng));
+      R.startPlay(w, true);
+      if (R.score(finish(w)).slamSide === 'atk') ok++;
+    }
+    return ok >= 36;
+  }
+
+  return { SAMPLES, THRESHOLDS, strength, chooseBid, chooseCall, chooseDiscard, chooseSlam, choosePlay, imagine, instinct, knowledge };
+});
+</script>
+<script>
+// Affichage et déroulement de la partie. Les règles sont dans rules.js, les robots dans ai.js.
+(function () {
+  const R = TarotRules, A = TarotAI;
+  const $ = (id) => document.getElementById(id);
+  const SAVE = 'tarot-partie';
+  const BOTS = ['Lucie', 'Marcel', 'Inès', 'Gaston'];
+  const SPEEDS = { lent: 1.7, normal: 1, rapide: 0.4 };
+  const LEVELS = { facile: 'Facile', normal: 'Normal', expert: 'Expert' };
+
+  let G = null;       // partie en cours (sauvegardée) : { opts, s, totals, history }
+  let run = 0;        // change à chaque nouvelle partie : arrête la boucle précédente
+  let answer = null;  // réponse attendue du joueur
+  let skip = null;    // termine l'attente en cours quand on clique sur la table
+  let view = {};      // état d'affichage : picked, say, showcase, pause
+
+  // ---------- Dessin des cartes ----------
+  const SUIT_ART = [
+    '<path d="M12 2C16 7 21 10.5 21 14.5 21 17.3 19 19 16.8 19 15.2 19 13.8 18.2 13 17 13.1 19.5 14 21.3 15.5 22.5H8.5C10 21.3 10.9 19.5 11 17 10.2 18.2 8.8 19 7.2 19 5 19 3 17.3 3 14.5 3 10.5 8 7 12 2Z"/>',
+    '<path d="M12 21.5C5 15.5 2 11.7 2 7.9 2 4.9 4.2 3 6.8 3 9 3 11 4.2 12 6.2 13 4.2 15 3 17.2 3 19.8 3 22 4.9 22 7.9 22 11.7 19 15.5 12 21.5Z"/>',
+    '<path d="M12 12.5L15.5 22.5H8.5Z"/><circle cx="12" cy="6.8" r="4.8"/><circle cx="6.6" cy="14" r="4.8"/><circle cx="17.4" cy="14" r="4.8"/><circle cx="12" cy="12" r="3"/>',
+    '<path d="M12 1.5L20 12 12 22.5 4 12Z"/>',
+  ];
+  const INK = ['#1d2540', '#b3202c', '#1d2540', '#b3202c'];
+  const RANK = (r) => ({ 14: 'R', 13: 'D', 12: 'C', 11: 'V' }[r] || String(r));
+  const RANK_NAME = { 14: 'Roi', 13: 'Dame', 12: 'Cavalier', 11: 'Valet', 1: 'As' };
+  const FIGURES = {
+    14: '<path d="M8 40L4 10 19 22 30 3 41 22 56 10 52 40Z"/><path d="M8 44H52V50H8Z"/>',
+    13: '<path d="M6 44Q30 28 54 44L56 24 44 30 38 14 30 26 22 14 16 30 4 24Z"/><circle cx="4" cy="20" r="3.5"/><circle cx="22" cy="10" r="3.5"/><circle cx="38" cy="10" r="3.5"/><circle cx="56" cy="20" r="3.5"/>',
+    12: '<path d="M14 50C14 38 26 34 27 25 22 28 17 29 14 33L7 29C9 20 16 12 24 9L25 2 32 7C46 9 53 24 50 50Z"/><circle cx="25" cy="16" r="2.2" fill="#fbf6e9"/>',
+    11: '<path d="M4 40Q30 28 56 40 50 48 30 48 10 48 4 40Z"/><path d="M14 34Q14 16 30 16 46 16 46 34 30 27 14 34Z"/><path d="M40 17Q44 2 58 3 54 16 42 21Z"/>',
+  };
+  const PIPS = {
+    1: [[50, 90]], 2: [[50, 50], [50, 130]], 3: [[50, 50], [50, 90], [50, 130]], 4: [[33, 50], [67, 50], [33, 130], [67, 130]],
+  };
+  PIPS[5] = PIPS[4].concat([[50, 90]]);
+  PIPS[6] = PIPS[4].concat([[33, 90], [67, 90]]);
+  PIPS[7] = PIPS[6].concat([[50, 70]]);
+  PIPS[8] = PIPS[7].concat([[50, 110]]);
+  const quad = [46, 75, 105, 134].flatMap((y) => [[33, y], [67, y]]);
+  PIPS[9] = quad.concat([[50, 90]]);
+  PIPS[10] = quad.concat([[50, 60], [50, 120]]);
+
+  const suitAt = (x, cx, cy, size) => `<g transform="translate(${cx - size / 2} ${cy - size / 2}) scale(${size / 24})">${SUIT_ART[x]}</g>`;
+  const twice = (part) => part + `<g transform="rotate(180 50 90)">${part}</g>`;
+
+  function drawCard(c) {
+    let body;
+    if (c === R.EXCUSE) {
+      const hat = '<path d="M28 98C22 76 12 72 8 82 6 54 34 50 42 72 44 50 56 50 58 72 66 50 94 54 92 82 88 72 78 76 72 98Z" fill="#8a2f5c"/><path d="M26 101H74V110H26Z" fill="#e3b655"/><g fill="#e3b655"><circle cx="8" cy="85" r="5"/><circle cx="50" cy="52" r="5"/><circle cx="92" cy="85" r="5"/></g>';
+      body = `<g fill="#8a2f5c">${twice('<text x="6" y="26" font-size="25" font-weight="700" font-family="Georgia, serif">★</text>')}</g>${hat}<text x="50" y="135" text-anchor="middle" font-size="19" font-style="italic" font-family="Georgia, serif" fill="#8a2f5c">Excuse</text>`;
+    } else if (R.isTrump(c)) {
+      const color = `hsl(${(200 + c * 47) % 360} 45% 36%)`, petals = Math.max(3, c);
+      let rose = '';
+      for (let i = 0; i < petals; i++) rose += `<ellipse cx="50" cy="64" rx="${Math.max(3, 34 / petals + 2)}" ry="22" transform="rotate(${(360 / petals) * i} 50 90)"/>`;
+      const label = `<text x="5" y="27" font-size="26" font-weight="700" font-family="Georgia, serif"${c > 9 ? ' textLength="27" lengthAdjust="spacingAndGlyphs"' : ''}>${c}</text>`;
+      body = `<g fill="#1f3f78">${twice(label)}</g><rect x="8" y="36" width="84" height="108" rx="4" fill="none" stroke="${color}" stroke-width="1.5"/>`
+        + `<g fill="${color}" fill-opacity=".72">${rose}</g><circle cx="50" cy="90" r="16" fill="#fbf6e9" stroke="${color}" stroke-width="2"/>`
+        + `<text x="50" y="97" text-anchor="middle" font-size="20" font-weight="700" font-family="Georgia, serif" fill="${color}">${c}</text>`;
+    } else {
+      const x = R.suitOf(c), r = R.rankOf(c);
+      const label = `<text x="5" y="25" font-size="25" font-weight="700" font-family="Georgia, serif"${r === 10 ? ' textLength="24" lengthAdjust="spacingAndGlyphs"' : ''}>${RANK(r)}</text>`;
+      const corner = label + suitAt(x, 14, 38, 17);
+      if (r > 10) {
+        const half = `<g transform="translate(26 ${r === 12 ? 32 : 34}) scale(.8)">${FIGURES[r]}</g>`;
+        body = `<rect x="25" y="26" width="50" height="128" rx="4" fill="${INK[x]}" fill-opacity=".09" stroke="${INK[x]}" stroke-width="1"/><g fill="${INK[x]}">${twice(corner + half)}${suitAt(x, 50, 90, 24)}</g>`;
+      } else {
+        body = `<g fill="${INK[x]}">${twice(corner)}${PIPS[r].map(([px, py]) => suitAt(x, px, py, r === 1 ? 40 : 18)).join('')}</g>`;
+      }
+    }
+    return `<svg viewBox="0 0 100 180" aria-hidden="true">${body}</svg>`;
+  }
+
+  function cardName(c) {
+    if (c === R.EXCUSE) return 'Excuse';
+    if (R.isTrump(c)) return c === 1 ? 'Petit (1 d’atout)' : `${c} d’atout`;
+    return `${RANK_NAME[R.rankOf(c)] || R.rankOf(c)} de ${R.SUITS[R.suitOf(c)]}`;
+  }
+  const still = (c) => `<div class="card" role="img" aria-label="${cardName(c)}">${drawCard(c)}</div>`;
+
+  // Atouts à gauche, puis les couleurs en alternant noir et rouge
+  const ORDER = [1, 2, 3, 4, 0];
+  const sortHand = (hand) => hand.slice().sort((a, b) => {
+    if (a === R.EXCUSE || b === R.EXCUSE) return a === b ? 0 : a === R.EXCUSE ? -1 : 1;
+    return ORDER[R.suitOf(a)] - ORDER[R.suitOf(b)] || b - a;
+  });
+
+  // ---------- Affichage ----------
+  // Positions dans le sens du jeu : le joueur 1 est à ma droite
+  const ME = { left: '98px', top: 'auto;bottom:0' };
+  const SEATS = {
+    3: [ME, { left: '84%', top: '10%' }, { left: '16%', top: '10%' }],
+    4: [ME, { left: 'calc(100% - 98px)', top: '38%' }, { left: '50%', top: '10px' }, { left: '98px', top: '38%' }],
+    5: [ME, { left: 'calc(100% - 98px)', top: '44%' }, { left: '72%', top: '10px' }, { left: '28%', top: '10px' }, { left: '98px', top: '44%' }],
+  };
+  const SLOTS = {
+    3: [[0, 9], [13, -5], [-13, -5]],
+    4: [[0, 10], [15, 0], [0, -10], [-15, 0]],
+    5: [[0, 10], [19, 3], [8, -9], [-8, -9], [-19, 3]],
+  };
+  const name = (p) => (p === 0 ? 'Toi' : BOTS[p - 1]);
+  const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+  const points = (v) => String(v).replace('.', ',').replace('-', '−');
+  const calledPlayed = (s) => s.called !== null && s.tricks.concat([s.trick]).some((t) => t.cards.some((x) => x.c === s.called));
+
+  function badge(s, p) {
+    if (p === s.taker && s.phase !== 'bid') return '<span class="badge">Preneur</span>';
+    // Le partenaire reste secret tant que la carte appelée n'est pas jouée
+    if (p === s.partner && (p === 0 || calledPlayed(s) || s.phase === 'end')) return '<span class="badge ally">Appelé</span>';
+    return '';
+  }
+
+  function render() {
+    const s = G.s;
+    const tricksOf = (p) => s.tricks.filter((t) => t.winner === p).length;
+    $('seats').innerHTML = SEATS[s.n].map((pos, p) => {
+      const count = tricksOf(p);
+      const active = p === s.turn && !view.pause && ['bid', 'call', 'discard', 'slam', 'play'].includes(s.phase);
+      return `<div class="seat${active ? ' turn' : ''}" style="left:${pos.left};top:${pos.top}">
+        <div class="name">${name(p)} ${badge(s, p)}</div>
+        <div class="info">${points(G.totals[p])} pts${s.phase === 'play' ? `, ${count} pli${count > 1 ? 's' : ''}` : p === s.dealer ? ', donneur' : ''}</div>
+        ${p && view.say[p] ? `<div class="say">${view.say[p]}</div>` : ''}</div>`;
+    }).join('');
+
+    // Le pli reste visible un instant une fois terminé
+    const shown = view.pause ? s.tricks[s.tricks.length - 1] : s.trick;
+    const best = R.winning(shown.cards);
+    const winner = view.pause ? shown.winner : best && best.p;
+    $('trick').innerHTML = shown.cards.map(({ p, c }, i) => {
+      const [x, y] = SLOTS[s.n][p];
+      return `<div class="slot${view.fresh && i === shown.cards.length - 1 ? ' fresh' : ''}${p === winner ? ' win' : ''}" style="--x:${x}vh;--y:${y}vh">${still(c)}</div>`;
+    }).join('');
+    view.fresh = false;
+
+    $('showcase').innerHTML = view.showcase ? `<h2>${view.showcase.title}</h2><div class="row">${sortHand(view.showcase.cards).map(still).join('')}</div>` : '';
+
+    let info = '';
+    if (s.taker !== null && s.phase !== 'bid') {
+      info = `${R.CONTRACTS[s.contract]} : ${s.taker === 0 ? 'tu prends' : name(s.taker)}`;
+      if (s.called !== null) info += `. Carte appelée : ${cardName(s.called)}${s.partner === 0 ? ' (c’est toi, garde le secret)' : ''}`;
+      if (s.slam) info += '. Chelem annoncé';
+      for (const h of s.handfuls) info += `. ${R.HANDFUL_NAMES[h.level]} : ${name(h.p)}`;
+    }
+    $('contract').textContent = info;
+    $('btn-last').disabled = !s.tricks.length;
+    renderHand();
+  }
+
+  function renderHand() {
+    const s = G.s, hand = sortHand(s.hands[0]), box = $('hand');
+    const myTurn = answer && s.turn === 0;
+    let ok = null;
+    if (myTurn && s.phase === 'play' && !R.pendingHandful(s)) ok = R.legal(s);
+    if (myTurn && s.phase === 'discard') { const r = R.discardRules(hand, s.chien.length); ok = r.plain.concat(r.trumps); }
+    box.innerHTML = hand.map((c) => {
+      const cls = ['card'];
+      if (ok) cls.push(ok.includes(c) ? 'ok' : 'off');
+      if (s.phase === 'discard' && s.taker === 0 && s.chien.includes(c)) cls.push('dog');
+      if (view.picked.includes(c)) cls.push('picked');
+      return `<button type="button" class="${cls.join(' ')}" data-c="${c}" aria-label="${cardName(c)}"${ok && ok.includes(c) ? '' : ' tabindex="-1"'}>${drawCard(c)}</button>`;
+    }).join('');
+    layoutHand();
+  }
+
+  function layoutHand() {
+    const cards = [...$('hand').children];
+    if (!cards.length) return;
+    const width = $('hand').clientWidth, w = cards[0].offsetWidth;
+    const step = Math.min(w * 0.72, (width - w) / Math.max(1, cards.length - 1));
+    const start = (width - w - step * (cards.length - 1)) / 2;
+    cards.forEach((el, i) => { el.style.left = `${start + i * step}px`; });
+  }
+
+  // ---------- Attentes et réponses ----------
+  const pause = (ms) => new Promise((done) => {
+    const end = () => { clearTimeout(timer); skip = null; done(); };
+    const timer = setTimeout(end, ms * SPEEDS[G.opts.speed]);
+    skip = end;
+  });
+
+  // Attend une réponse du joueur ; `html` contient des boutons data-v="valeur"
+  function ask(html) {
+    $('prompt').innerHTML = html;
+    return new Promise((done) => {
+      answer = (v) => { answer = null; $('prompt').innerHTML = ''; done(v); };
+      render();
+    });
+  }
+  const button = (v, label, quiet) => `<button type="button" class="go${quiet ? ' quiet' : ''}" data-v="${v}">${label}</button>`;
+
+  function save() {
+    try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch {}
+  }
+  function load() {
+    try {
+      const g = JSON.parse(localStorage.getItem(SAVE));
+      return g && g.s && SEATS[g.s.n] && g.s.hands.length === g.s.n ? g : null;
+    } catch { return null; }
+  }
+
+  // ---------- Déroulement ----------
+  function newDeal(dealer) {
+    G.s = R.deal(G.opts.n, dealer, Math.random);
+    G.recorded = false;
+    view = { picked: [], say: [], showcase: null, pause: false };
+  }
+
+  async function present(title, cards, ms) {
+    view.showcase = { title, cards };
+    render();
+    await pause(ms);
+    view.showcase = null;
+  }
+
+  const STEPS = {
+    async petitsec(s) {
+      await present(`Petit sec chez ${s.lonePetit === 0 ? 'toi' : name(s.lonePetit)} : la donne est annulée`, [R.PETIT], 3200);
+      newDeal((s.dealer + 1) % s.n);
+    },
+    async passed(s) {
+      $('prompt').textContent = 'Tout le monde passe, on redistribue.';
+      render();
+      await pause(1800);
+      $('prompt').textContent = '';
+      newDeal((s.dealer + 1) % s.n);
+    },
+    async bid(s, alive) {
+      const p = s.turn;
+      let level;
+      if (p === 0) {
+        level = Number(await ask('<span>Ton enchère :</span>' + R.CONTRACTS.map((label, i) => (i === 0 || i > s.contract ? button(i, label, i === 0) : '')).join('')));
+      } else {
+        render();
+        await pause(750);
+        level = A.chooseBid(s);
+      }
+      if (!alive()) return;
+      R.bid(s, level);
+      view.say[p] = R.CONTRACTS[level];
+      if (s.phase !== 'bid') {
+        render();
+        await pause(1300);
+        if (alive()) view.say = [];
+      }
+    },
+    async call(s, alive) {
+      let c;
+      if (s.turn === 0) {
+        const mine = s.hands[0];
+        c = Number(await ask('<span>Quelle carte appelles-tu ?</span>' + R.callable(s).map((x) => button(x, cardName(x) + (mine.includes(x) ? ' (à toi : tu joues seul)' : ''), mine.includes(x))).join('')));
+      } else { render(); await pause(800); c = A.chooseCall(s); }
+      if (!alive()) return;
+      const taker = s.taker;
+      R.call(s, c);
+      if (taker !== 0) await present(`${name(taker)} appelle`, [c], 1900);
+    },
+    async discard(s, alive) {
+      if (s.taker === 0) {
+        view.picked = [];
+        const chosen = await ask(discardPrompt());
+        if (!alive()) return;
+        R.discard(s, chosen);
+        view.picked = [];
+        return;
+      }
+      await present(`Le chien de ${name(s.taker)}`, s.chien, 3200);
+      if (!alive()) return;
+      R.discard(s, A.chooseDiscard(s));
+      if (s.shownDiscard.length) await present(`${name(s.taker)} écarte des atouts`, s.shownDiscard, 2400);
+    },
+    async slam(s, alive) {
+      let slam;
+      if (s.taker === 0) slam = (await ask('<span>Tout est prêt.</span>' + button('0', 'Jouer') + button('1', 'Annoncer le chelem', true))) === '1';
+      else { render(); await pause(300); slam = A.chooseSlam(s, Math.random); }
+      if (!alive()) return;
+      R.startPlay(s, slam);
+      if (slam && s.taker !== 0) { view.say[s.taker] = 'Chelem !'; render(); await pause(2000); if (alive()) view.say = []; }
+    },
+    async play(s, alive) {
+      const p = s.turn;
+      const handful = R.pendingHandful(s);
+      if (handful) {
+        const label = R.HANDFUL_NAMES[handful.level];
+        const show = p !== 0 || (await ask(`<span>Tu as une ${label.toLowerCase()} (${handful.cards.length} atouts, ${R.HANDFUL_BONUS[handful.level]} points pour le camp gagnant).</span>` + button('1', 'La montrer') + button('0', 'La cacher', true))) === '1';
+        if (!alive()) return;
+        if (show && p !== 0) await present(`${label} de ${name(p)}`, handful.cards, 3400);
+        if (!alive()) return;
+        R.answerHandful(s, show);
+      }
+      let c;
+      if (p === 0) {
+        const options = R.legal(s);
+        if (s.hands[0].length === 1) { render(); await pause(500); c = options[0]; }
+        else c = await ask(`<span>${s.trick.cards.length ? 'À toi de jouer.' : 'À toi d’entamer.'}</span>`);
+      } else {
+        render();
+        await pause(620);
+        if (!alive()) return;
+        c = A.choosePlay(s, G.opts.level, Math.random);
+      }
+      if (!alive()) return;
+      const done = R.play(s, c);
+      view.fresh = true;
+      if (done) {
+        save();
+        view.pause = true;
+        render();
+        await pause(1500);
+        if (alive()) view.pause = false;
+      }
+    },
+    async end(s, alive) {
+      const r = R.score(s);
+      if (!G.recorded) {
+        G.recorded = true;
+        r.delta.forEach((d, p) => { G.totals[p] += d; });
+        G.history.push({ contract: s.contract, taker: s.taker, won: r.won, delta: r.delta });
+        save();
+      }
+      render();
+      const next = await new Promise((done) => { answer = done; showResult(s, r); });
+      answer = null;
+      if (alive() && next) newDeal((s.dealer + 1) % s.n);
+    },
+  };
+
+  async function loop() {
+    const id = ++run;
+    const alive = () => id === run;
+    answer = null;
+    $('prompt').innerHTML = '';
+    if (skip) skip();
+    while (alive()) {
+      save();
+      await STEPS[G.s.phase](G.s, alive);
+    }
+  }
+
+  const discardPrompt = () => {
+    const s = G.s, count = s.chien.length, ready = R.canDiscard(s.hands[0], view.picked, count);
+    return `<span>Le chien est encadré en or. Choisis ton écart : ${view.picked.length} sur ${count}.</span><button type="button" class="go" data-discard${ready ? '' : ' disabled'}>Valider l’écart</button>`;
+  };
+
+  // ---------- Fenêtres ----------
+  function openDialog(html, onClose) {
+    const d = $('dialog');
+    if (d.open) d.close();
+    d.innerHTML = html;
+    d.onclose = null;
+    d.showModal();
+    d.scrollTop = 0;
+    // L'événement de fermeture de la fenêtre précédente arrive en retard : on l'ignore
+    d.onclose = onClose ? () => { if (!d.open) onClose(); } : null;
+  }
+  const closeButton = '<div class="actions"><button type="button" class="go" data-close>Fermer</button></div>';
+
+  function showResult(s, r) {
+    const who = s.taker === 0 ? 'Tu' : name(s.taker);
+    const verb = s.taker === 0 ? (r.won ? 'réussis' : 'chutes') : (r.won ? 'réussit' : 'chute');
+    const team = s.partner !== null ? ` avec ${s.partner === 0 ? 'toi' : name(s.partner)}` : s.n === 5 ? ', sans partenaire' : '';
+    const bouts = r.oudlers.length ? `${r.oudlers.length} bout${r.oudlers.length > 1 ? 's' : ''}` : '';
+    const lines = [[`Contrat : (25 + ${r.diff}) × ${r.mult}`, r.base]];
+    if (r.petit) lines.push([`Petit au bout pour ${r.petit === 'atk' ? 'l’attaque' : 'la défense'} : 10 × ${r.mult}`, r.petitBonus]);
+    if (s.handfuls.length) lines.push(['Poignée, au camp gagnant', r.handfulBonus]);
+    if (r.slamBonus) lines.push([r.slamSide === 'atk' ? 'Chelem réussi' : r.slamSide ? 'Chelem de la défense' : 'Chelem annoncé et manqué', r.slamBonus]);
+    openDialog(`<h1>${who} ${verb} ${s.taker === 0 ? 'ta' : 'sa'} ${R.CONTRACTS[s.contract].toLowerCase()}${team}</h1>
+      <p>L’attaque fait <strong>${points(r.points)} points</strong> ${bouts ? `avec ${bouts}` : 'sans aucun bout'}. Il en fallait ${r.target}.</p>
+      <div class="columns"><div><h2>Calcul</h2><table>${lines.map(([a, v]) => `<tr><td>${a}</td><td>${signed(v)}</td></tr>`).join('')}
+        <tr class="total"><td>Par défenseur</td><td>${signed(r.unit)}</td></tr></table></div>
+      <div><h2>Scores</h2><table><tr><th scope="col">Joueur</th><th scope="col">Donne</th><th scope="col">Total</th></tr>
+        ${r.delta.map((d, p) => `<tr><td>${name(p)}</td><td>${signed(d)}</td><td>${points(G.totals[p])}</td></tr>`).join('')}</table></div></div>
+      <h2>${s.contract > 2 ? 'Le chien' : 'L’écart'}</h2><div class="row" style="--ch:104px;margin:8px 0 0;justify-content:start">${sortHand(s.aside).map(still).join('')}</div>
+      <div class="actions"><button type="button" class="go" data-close>Donne suivante</button></div>`, () => { if (answer) answer(true); });
+  }
+
+  function showScores() {
+    const n = G.opts.n, all = [...Array(n).keys()];
+    openDialog(`<h1>Feuille de score</h1>${G.history.length ? `<table>
+      <tr><th scope="col">Donne</th>${all.map((p) => `<th scope="col">${name(p)}</th>`).join('')}</tr>
+      ${G.history.map((h, i) => `<tr><td>${i + 1}. ${R.CONTRACTS[h.contract]}, ${name(h.taker)} (${h.won ? 'réussie' : 'chutée'})</td>${h.delta.map((d) => `<td>${signed(d)}</td>`).join('')}</tr>`).join('')}
+      <tr class="total"><td>Total</td>${all.map((p) => `<td>${points(G.totals[p])}</td>`).join('')}</tr></table>` : '<p>Aucune donne terminée pour l’instant.</p>'}${closeButton}`);
+  }
+
+  function showLast() {
+    const t = G.s.tricks[G.s.tricks.length - 1];
+    openDialog(`<h1>Dernier pli, gagné par ${t.winner === 0 ? 'toi' : name(t.winner)}</h1>
+      <div class="row" style="--ch:min(170px, 28vw)">${t.cards.map((x) => `<figure>${still(x.c)}<figcaption>${name(x.p)}</figcaption></figure>`).join('')}</div>${closeButton}`);
+  }
+
+  function showRules() {
+    openDialog(`<h1>Règles du tarot</h1>
+      <h2>But du jeu</h2><p>Le preneur joue contre les autres. À 5, il appelle un Roi : celui qui l’a devient son partenaire, en secret. Le nombre de points à faire dépend des bouts (le 1 d’atout ou « Petit », le 21 et l’Excuse) gagnés par l’attaque :</p>
+      <table><tr><th scope="col">Bouts</th><td>0</td><td>1</td><td>2</td><td>3</td></tr><tr><th scope="row">Points sur 91</th><td>56</td><td>51</td><td>41</td><td>36</td></tr></table>
+      <h2>Valeur des cartes</h2><p>Bout ou Roi 4,5. Dame 3,5. Cavalier 2,5. Valet 1,5. Toutes les autres 0,5.</p>
+      <h2>Enchères</h2><p>Chacun parle une fois et doit monter ou passer. Petite (×1) et Garde (×2) : le preneur prend le chien et fait son écart. Garde sans (×4) : le chien reste caché et compte pour l’attaque. Garde contre (×6) : il compte pour la défense.</p>
+      <h2>Écart</h2><p>Ni Roi ni bout. Un atout seulement si tu n’as pas d’autre choix, et il est montré à tous.</p>
+      <h2>Jeu de la carte</h2><p>Tu dois fournir la couleur demandée. Sinon tu dois couper, et monter sur le plus fort atout du pli si tu le peux. L’Excuse se joue quand tu veux et reste à ton camp, sauf au dernier pli où elle change de camp. À 5, personne n’entame le premier pli dans la couleur du Roi appelé, sauf avec ce Roi.</p>
+      <h2>Marque</h2><p>(25 + écart au contrat) × multiplicateur. Petit au bout : 10 × multiplicateur. Poignée : 20, 30 ou 40. Chelem : 400 annoncé, 200 sans annonce, −200 si annoncé et manqué.</p>
+      <table><tr><th scope="col">Atouts pour une poignée</th><th scope="col">Simple</th><th scope="col">Double</th><th scope="col">Triple</th></tr>
+        ${[3, 4, 5].map((n) => `<tr><td>À ${n} joueurs</td>${R.SETUP[n].handful.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>
+      <h2>Petit sec</h2><p>Si un joueur a le Petit comme seul atout, sans l’Excuse, la donne est annulée.</p>${closeButton}`);
+  }
+
+  function showStart(canCancel) {
+    const o = G ? G.opts : { n: 4, level: 'normal', speed: 'normal' };
+    const radios = (key, legend, items) => `<fieldset><legend>${legend}</legend><div class="choices">${items.map(([v, label]) =>
+      `<label><input type="radio" name="${key}" value="${v}"${String(o[key]) === String(v) ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`;
+    openDialog(`<form><h1>${canCancel ? 'Nouvelle partie' : 'Une partie de tarot ?'}</h1><p>Tu joues contre des robots, qui ne voient jamais tes cartes.</p>
+      ${radios('n', 'Joueurs', [[3, 'Toi et 2 robots'], [4, 'Toi et 3 robots'], [5, 'Toi et 4 robots']])}
+      ${radios('level', 'Niveau des robots', Object.entries(LEVELS))}
+      ${radios('speed', 'Vitesse', [['lent', 'Lente'], ['normal', 'Normale'], ['rapide', 'Rapide']])}
+      <div class="actions">${canCancel ? '<button type="button" class="go quiet" data-close>Continuer la partie en cours</button>' : ''}<button type="submit" class="go">Distribuer</button></div></form>`,
+    canCancel ? null : () => { if (!G) showStart(false); });
+  }
+
+  function startGame(form) {
+    const f = new FormData(form);
+    const opts = { n: Number(f.get('n')), level: f.get('level'), speed: f.get('speed') };
+    G = { opts, s: null, totals: Array(opts.n).fill(0), history: [], recorded: false };
+    newDeal(Math.floor(Math.random() * opts.n));
+    $('dialog').onclose = null;
+    $('dialog').close();
+    loop();
+  }
+
+  // ---------- Événements ----------
+  $('prompt').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !answer) return;
+    if ('discard' in b.dataset) { if (R.canDiscard(G.s.hands[0], view.picked, G.s.chien.length)) answer(view.picked.slice()); } else answer(b.dataset.v);
+  });
+  $('hand').addEventListener('click', (e) => {
+    const b = e.target.closest('.card.ok');
+    if (!b || !answer) return;
+    const c = Number(b.dataset.c);
+    if (G.s.phase === 'play') { answer(c); return; }
+    if (view.picked.includes(c)) view.picked = view.picked.filter((x) => x !== c);
+    else if (view.picked.length < G.s.chien.length) view.picked.push(c);
+    $('prompt').innerHTML = discardPrompt();
+    renderHand();
+    $('hand').querySelector(`[data-c="${c}"]`).focus({ preventScroll: true });
+  });
+  $('table').addEventListener('click', () => { if (skip) skip(); });
+  $('dialog').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) $('dialog').close(); });
+  $('dialog').addEventListener('submit', (e) => { e.preventDefault(); startGame(e.target); });
+  // Ces fenêtres ne remplacent jamais le résultat d'une donne : il est modal, la barre n'est pas cliquable
+  $('btn-last').onclick = showLast;
+  $('btn-scores').onclick = () => { if (G) showScores(); };
+  $('btn-rules').onclick = showRules;
+  $('btn-new').onclick = () => showStart(!!G);
+  window.addEventListener('resize', () => { if (G) layoutHand(); });
+
+  $('btn-last').disabled = true;
+  G = load();
+  if (G) { view = { picked: [], say: [], showcase: null, pause: false }; loop(); } else showStart(false);
+})();
+</script>
+</body>
+</html>

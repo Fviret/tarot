@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <strong class="logo">Tarot</strong>
+  <span id="contract" aria-live="polite"></span>
+  <nav>
+    <button id="btn-last" type="button">Dernier pli</button>
+    <button id="btn-scores" type="button">Scores</button>
+    <button id="btn-rules" type="button">Règles</button>
+    <button id="btn-new" type="button">Nouvelle partie</button>
+  </nav>
+</header>
+<main id="table">
+  <div id="seats"></div>
+  <div id="trick"></div>
+  <div id="showcase"></div>
+</main>
+<section id="me">
+  <div id="prompt" aria-live="polite"></div>
+  <div id="hand"></div>
+</section>
+<dialog id="dialog"></dialog>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
