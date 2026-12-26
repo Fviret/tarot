@@ -127,7 +127,7 @@
     const winner = view.pause ? shown.winner : best && best.p;
     $('trick').innerHTML = shown.cards.map(({ p, c }, i) => {
       const [x, y] = SLOTS[s.n][p];
-      return `<div class="slot${view.fresh && i === shown.cards.length - 1 ? ' fresh' : ''}${p === winner ? ' win' : ''}" style="--x:${x}vh;--y:${y}vh">${still(c)}</div>`;
+      return `<div class="slot${view.fresh && i === shown.cards.length - 1 ? ' fresh' : ''}${p === winner ? ' win' : ''}" style="--x:calc(${x} * min(1vh, .75vw));--y:${y}vh">${still(c)}</div>`;
     }).join('');
     view.fresh = false;
 
