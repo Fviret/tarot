@@ -20,6 +20,7 @@ Un jeu de tarot à 3, 4 ou 5 joueurs : toi contre des robots, dans le navigateur
 |---|---|
 | `rules.js` | Règles et décompte |
 | `ai.js` | Robots : seuils d'enchères (`THRESHOLDS`), niveaux (`SAMPLES`) |
+| `art.js` | Illustrations des atouts et de l'Excuse |
 | `ui.js`, `style.css`, `index.html` | Écran de jeu |
 | `Tarot.html` | Version en un seul fichier, générée par `npm run build` |
 

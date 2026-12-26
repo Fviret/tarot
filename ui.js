@@ -45,18 +45,9 @@
 
   function drawCard(c) {
     let body;
-    if (c === R.EXCUSE) {
-      const hat = '<path d="M28 98C22 76 12 72 8 82 6 54 34 50 42 72 44 50 56 50 58 72 66 50 94 54 92 82 88 72 78 76 72 98Z" fill="#8a2f5c"/><path d="M26 101H74V110H26Z" fill="#e3b655"/><g fill="#e3b655"><circle cx="8" cy="85" r="5"/><circle cx="50" cy="52" r="5"/><circle cx="92" cy="85" r="5"/></g>';
-      body = `<g fill="#8a2f5c">${twice('<text x="6" y="26" font-size="25" font-weight="700" font-family="Georgia, serif">★</text>')}</g>${hat}<text x="50" y="135" text-anchor="middle" font-size="19" font-style="italic" font-family="Georgia, serif" fill="#8a2f5c">Excuse</text>`;
-    } else if (R.isTrump(c)) {
-      const color = `hsl(${(200 + c * 47) % 360} 45% 36%)`, petals = Math.max(3, c);
-      let rose = '';
-      for (let i = 0; i < petals; i++) rose += `<ellipse cx="50" cy="64" rx="${Math.max(3, 34 / petals + 2)}" ry="22" transform="rotate(${(360 / petals) * i} 50 90)"/>`;
-      const label = `<text x="5" y="27" font-size="26" font-weight="700" font-family="Georgia, serif"${c > 9 ? ' textLength="27" lengthAdjust="spacingAndGlyphs"' : ''}>${c}</text>`;
-      body = `<g fill="#1f3f78">${twice(label)}</g><rect x="8" y="36" width="84" height="108" rx="4" fill="none" stroke="${color}" stroke-width="1.5"/>`
-        + `<g fill="${color}" fill-opacity=".72">${rose}</g><circle cx="50" cy="90" r="16" fill="#fbf6e9" stroke="${color}" stroke-width="2"/>`
-        + `<text x="50" y="97" text-anchor="middle" font-size="20" font-weight="700" font-family="Georgia, serif" fill="${color}">${c}</text>`;
-    } else {
+    if (c === R.EXCUSE) body = TarotArt.excuse();
+    else if (R.isTrump(c)) body = TarotArt.trump(c);
+    else {
       const x = R.suitOf(c), r = R.rankOf(c);
       const label = `<text x="5" y="25" font-size="25" font-weight="700" font-family="Georgia, serif"${r === 10 ? ' textLength="24" lengthAdjust="spacingAndGlyphs"' : ''}>${RANK(r)}</text>`;
       const corner = label + suitAt(x, 14, 38, 17);
